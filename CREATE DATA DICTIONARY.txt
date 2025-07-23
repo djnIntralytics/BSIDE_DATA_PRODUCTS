@@ -1,0 +1,56 @@
+CREATE DATA DICTIONARY
+
+USE ROLE ACCOUNTADMIN;
+USE WAREHOUSE compute_wh; 
+
+USE DATABASE ILAB_FSI_BSIDE_DB;
+USE SCHEMA ILAB_FSI_BSIDE_DB.ASSET_MANAGEMENT_SCHEMA;
+
+/// 
+
+SELECT 
+    c.table_catalog,
+    c.table_schema,
+    c.table_name,
+    c.column_name,
+    c.comment,
+    t.tag_name,
+    t.tag_value
+FROM SNOWFLAKE.ACCOUNT_USAGE.COLUMNS c
+FULL OUTER JOIN SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES t
+    ON c.column_id = t.object_id
+   AND t.domain = 'COLUMN'
+WHERE c.table_schema = 'ASSET_MANAGEMENT_SCHEMA'
+  AND c.table_catalog = 'ILAB_FSI_BSIDE_DB';
+
+
+SELECT 
+    'CORE_HOLDINGS_FLOWS',
+    c.table_catalog,
+    c.table_schema,
+    c.table_name,
+    c.column_name,
+    c.comment,
+    t.tag_name,
+    t.tag_value,
+    t.object_id,
+FROM SNOWFLAKE.INFORMATION_SCHEMA.COLUMNS c
+FULL OUTER JOIN SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES t
+    ON c.column_name = t.object_id
+   AND t.domain = 'COLUMN'
+WHERE c.table_schema = 'ASSET_MANAGEMENT_SCHEMA'
+  AND c.table_catalog = 'ILAB_FSI_BSIDE_DB';
+
+
+  SELECT 
+    'CORE_HOLDINGS_FLOWS',
+    c.table_catalog,
+    c.table_schema,
+    c.table_name,
+    c.column_name,
+    c.comment
+    
+FROM SNOWFLAKE.INFORMATION_SCHEMA.COLUMNS c
+
+WHERE c.table_schema = 'ASSET_MANAGEMENT_SCHEMA'
+  AND c.table_catalog = 'ILAB_FSI_BSIDE_DB';

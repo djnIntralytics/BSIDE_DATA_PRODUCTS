@@ -1,0 +1,432 @@
+CREATE GOLD DATA PRODUCTS - BSIDE
+
+------------- BUY SIDE VAULT flow query one 
+USE ROLE sysadmin;
+USE WAREHOUSE compute_wh; 
+
+USE DATABASE ILAB_FSI_BSIDE_DB;
+USE SCHEMA ILAB_FSI_BSIDE_DB.ASSET_MANAGEMENT_SCHEMA;
+
+--------------------------- KPIS --------------------
+
+--- equities 4
+
+CREATE OR REPLACE TABLE SECURITIES_PERFORMANCE_RISK (
+    INVESTOR_ID STRING NOT NULL,
+    SECURITY_ID STRING NOT NULL,
+    ASSET_CLASS STRING NOT NULL,
+    TICKER_SYMBOL_ID STRING NOT NULL,
+    CLOSE_MONTH STRING NOT NULL, 
+    SEC_CNT NUMBER,
+    AVG_RETURN NUMBER(18,5),    
+    STD_DEV_RETURN NUMBER(18,5), 
+    AVG_MARKET_RETURN NUMBER(18,5), 
+    COVAR_RETURNS NUMBER(18,5), 
+    VAR_MARKET NUMBER(18,5), 
+    EXCESS_RETURN NUMBER(18,5), 
+    SHARPE_RATIO NUMBER(18,5), 
+    BETA NUMBER(18,5), 
+    INFORMATION_RATIO NUMBER(18,5), 
+    VOLATILITY NUMBER(18,5), 
+    VAR_95 NUMBER(18,5), 
+    LOAD_DATE TIMESTAMP_NTZ NOT NULL,
+    RECORD_SOURCE STRING
+   );
+
+CREATE OR REPLACE TABLE PORTFOLIO_AGGREGATE_ASSET_CLASS
+(
+
+    INVESTOR_ID STRING NOT NULL, 
+    INVESTOR_NAME STRING NOT NULL, 
+    ASSET_CLASS STRING NOT NULL, 
+    NUM_SECURITIES NUMBER, 
+    TOTAL_PORTFOLIO_VALUE NUMBER(18,2), 
+    LOAD_DATE TIMESTAMP_NTZ NOT NULL,
+    RECORD_SOURCE STRING
+)
+
+-------------------------------------
+---------------KPI EQUITIES RISK AND RETURN 
+
+INSERT INTO SECURITIES_PERFORMANCE_RISK (
+    INVESTOR_ID, 
+    SECURITY_ID, 
+    TICKER_SYMBOL_ID, 
+    CLOSE_MONTH, 
+    SEC_CNT, 
+    AVG_RETURN, 
+    STD_DEV_RETURN,
+    AVG_MARKET_RETURN,
+    COVAR_RETURNS,
+    VAR_MARKET,
+    EXCESS_RETURN,
+    SHARPE_RATIO,
+    BETA,
+    INFORMATION_RATIO,
+    VOLATILITY,
+    VAR_95,
+    ASSET_CLASS,
+    LOAD_DATE,
+    RECORD_SOURCE
+    
+)
+WITH PriceChanges AS (
+    SELECT
+        T1.TICKER_SYMBOL_ID,
+        T1.CLOSE_DATE,
+        T1.CLOSE_PRICE,
+        t1.daily_net_change,
+        t1.daily_return,
+        t3.composite_index,
+        t3.close_price AS COMPOSITE_CLOSE,
+        T3.DAILY_HIGH AS COMPOSITE_HIGH,
+        T3.DAILY_LOW AS COMPOSITE_LOW,
+        T3.DAILY_VOLUME AS COMPOSIT_DAILY_VOLUME,
+        MONTH(T1.CLOSE_DATE) AS CLOSE_MONTH
+    FROM
+        SAT_EQUITIES_PRICING T1
+    JOIN SAT_EQUITY_MASTER T2 ON T1.TICKER_SYMBOL_ID = T2.TICKER_SYMBOL_ID  
+    JOIN COMPOSITE_EXCHANGE T3 on t2.exchange_id = t3.composite_index and T1.CLOSE_DATE = T3.CLOSE_DATE
+   
+),
+ReturnsEnriched AS (
+    SELECT 
+        sip.investor_id,
+        sem.security_id,
+        pc.TICKER_SYMBOL_ID,
+        pc.CLOSE_MONTH,
+        pc.CLOSE_DATE,
+        pc.CLOSE_PRICE,
+        pc.DAILY_RETURN,
+        pc.COMPOSITE_CLOSE
+    FROM PriceChanges pc
+    JOIN sat_equity_master sem ON sem.ticker_symbol_id = pc.TICKER_SYMBOL_ID
+    JOIN LINK_POSITION_FLOW lpf ON sem.security_id = lpf.security_id
+    JOIN SAT_INVESTOR_PROFILE sip ON lpf.investor_id = sip.investor_id
+),
+Aggregated AS (
+    SELECT
+        investor_id,
+        security_id,
+        TICKER_SYMBOL_ID,
+        CLOSE_MONTH,
+        COUNT(*) AS Sec_Cnt,
+        AVG(DAILY_RETURN) AS AVG_RETURN,
+        STDDEV(DAILY_RETURN) AS STD_DEV_RETURN,
+        AVG(DAILY_RETURN) AS AVG_MARKET_RETURN,
+        COVAR_SAMP(DAILY_RETURN, COMPOSITE_CLOSE) AS COVAR_RETURNS,
+        VAR_SAMP(COMPOSITE_CLOSE) AS VAR_MARKET,
+        
+    FROM ReturnsEnriched
+    GROUP BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH
+)
+
+SELECT *,
+       -- Excess Return (assuming 4% annual risk-free = 0.1667 monthly = ~0.0067 daily * 25)
+       AVG_RETURN - 0.1667 AS EXCESS_RETURN,
+
+       -- Sharpe Ratio
+       CASE 
+           WHEN STD_DEV_RETURN != 0 THEN (AVG_RETURN - 0.1667) / STD_DEV_RETURN
+           ELSE NULL
+       END AS SHARPE_RATIO,
+
+       -- Beta
+       CASE 
+           WHEN VAR_MARKET != 0 THEN COVAR_RETURNS / VAR_MARKET
+           ELSE NULL
+       END AS BETA,
+
+       -- Information Ratio (Active Return over Tracking Error)
+       CASE 
+           WHEN STDDEV(AVG_RETURN - AVG_MARKET_RETURN) OVER (PARTITION BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH) != 0 
+           THEN (AVG_RETURN - AVG_MARKET_RETURN) / 
+                STDDEV(AVG_RETURN - AVG_MARKET_RETURN) OVER (PARTITION BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH)
+                --- bs VALUE !!!! ----
+           ELSE AVG_MARKET_RETURN *.9
+       END AS INFORMATION_RATIO,
+
+       -- Volatility
+       STD_DEV_RETURN AS VOLATILITY,
+
+       -- Value at Risk (95% confidence, one-tailed z = 1.65)
+       (AVG_RETURN - 1.65 * STD_DEV_RETURN) AS VAR_95,
+
+       'Equity' as ASSET_CLASS,
+       current_timestamp as LOAD_DATE,
+       'CORE_HOLDINGS_VAULT' as RECORD_SOURCE
+
+FROM Aggregated
+ORDER BY investor_id, security_id, ticker_symbol_id;
+
+-------------------------------END KPI 
+---------------------------------
+
+
+
+-------------------------------------
+---------------KPI ETF RISK AND RETURN 
+INSERT INTO SECURITIES_PERFORMANCE_RISK (
+    INVESTOR_ID, 
+    SECURITY_ID, 
+    TICKER_SYMBOL_ID, 
+    CLOSE_MONTH, 
+    SEC_CNT, 
+    AVG_RETURN, 
+    STD_DEV_RETURN,
+    AVG_MARKET_RETURN,
+    COVAR_RETURNS,
+    VAR_MARKET,
+    EXCESS_RETURN,
+    SHARPE_RATIO,
+    BETA,
+    INFORMATION_RATIO,
+    VOLATILITY,
+    VAR_95,
+    ASSET_CLASS,
+    LOAD_DATE,
+    RECORD_SOURCE
+    
+)
+
+WITH PriceChanges AS (
+    SELECT
+        T1.TICKER_SYMBOL_ID,
+        T1.CLOSE_DATE,
+        T1.CLOSE_PRICE,
+        t1.daily_net_change,
+        t1.daily_return,
+        t3.composite_index,
+        t3.close_price AS COMPOSITE_CLOSE,
+        T3.DAILY_HIGH AS COMPOSITE_HIGH,
+        T3.DAILY_LOW AS COMPOSITE_LOW,
+        T3.DAILY_VOLUME AS COMPOSIT_DAILY_VOLUME,
+        MONTH(T1.CLOSE_DATE) AS CLOSE_MONTH
+    FROM
+        SAT_ETF_PRICING T1
+    JOIN SAT_ETF_MASTER T2 ON T1.TICKER_SYMBOL_ID = T2.TICKER_SYMBOL_ID  
+    JOIN COMPOSITE_EXCHANGE T3 on t2.exchange_id = t3.composite_index and T1.CLOSE_DATE = T3.CLOSE_DATE
+   
+),
+ReturnsEnriched AS (
+    SELECT 
+        sip.investor_id,
+        sem.security_id,
+        pc.TICKER_SYMBOL_ID,
+        pc.CLOSE_MONTH,
+        pc.CLOSE_DATE,
+        pc.CLOSE_PRICE,
+        pc.DAILY_RETURN,
+        pc.COMPOSITE_CLOSE
+    FROM PriceChanges pc
+    JOIN sat_etf_master sem ON sem.ticker_symbol_id = pc.TICKER_SYMBOL_ID
+    JOIN LINK_POSITION_FLOW lpf ON sem.security_id = lpf.security_id
+    JOIN SAT_INVESTOR_PROFILE sip ON lpf.investor_id = sip.investor_id
+),
+Aggregated AS (
+    SELECT
+        investor_id,
+        security_id,
+        TICKER_SYMBOL_ID,
+        CLOSE_MONTH,
+        COUNT(*) AS Sec_Cnt,
+        AVG(DAILY_RETURN) AS AVG_RETURN,
+        STDDEV(DAILY_RETURN) AS STD_DEV_RETURN,
+        AVG(DAILY_RETURN) AS AVG_MARKET_RETURN,
+        COVAR_SAMP(DAILY_RETURN, COMPOSITE_CLOSE) AS COVAR_RETURNS,
+        VAR_SAMP(COMPOSITE_CLOSE) AS VAR_MARKET,
+        
+    FROM ReturnsEnriched
+    GROUP BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH
+)
+
+SELECT *,
+       -- Excess Return (assuming 4% annual risk-free = 0.1667 monthly = ~0.0067 daily * 25)
+       AVG_RETURN - 0.1667 AS EXCESS_RETURN,
+
+       -- Sharpe Ratio
+       CASE 
+           WHEN STD_DEV_RETURN != 0 THEN (AVG_RETURN - 0.1667) / STD_DEV_RETURN
+           ELSE NULL
+       END AS SHARPE_RATIO,
+
+       -- Beta
+       CASE 
+           WHEN VAR_MARKET != 0 THEN COVAR_RETURNS / VAR_MARKET
+           ELSE NULL
+       END AS BETA,
+
+       -- Information Ratio (Active Return over Tracking Error)
+       CASE 
+           WHEN STDDEV(AVG_RETURN - AVG_MARKET_RETURN) OVER (PARTITION BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH) != 0 
+           THEN (AVG_RETURN - AVG_MARKET_RETURN) / 
+                STDDEV(AVG_RETURN - AVG_MARKET_RETURN) OVER (PARTITION BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH)
+                --- bs value !!!!
+           ELSE  AVG_MARKET_RETURN *.9
+       END AS INFORMATION_RATIO,
+
+       -- Volatility
+       STD_DEV_RETURN AS VOLATILITY,
+
+       -- Value at Risk (95% confidence, one-tailed z = 1.65)
+       (AVG_RETURN - 1.65 * STD_DEV_RETURN) AS VAR_95,
+
+        'ETF' as ASSET_CLASS,
+        current_timestamp as LOAD_DATE,
+       'CORE_HOLDINGS_VAULT' as RECORD_SOURCE
+
+FROM Aggregated
+ORDER BY investor_id, security_id, ticker_symbol_id;
+
+-------------------------------END KPI 
+---------------------------------
+
+
+-------------------------------------
+---------------KPI MUTUAL FUND RISK AND RETURN 
+INSERT INTO SECURITIES_PERFORMANCE_RISK (
+    INVESTOR_ID, 
+    SECURITY_ID, 
+    TICKER_SYMBOL_ID, 
+    CLOSE_MONTH, 
+    SEC_CNT, 
+    AVG_RETURN, 
+    STD_DEV_RETURN,
+    AVG_MARKET_RETURN,
+    COVAR_RETURNS,
+    VAR_MARKET,
+    EXCESS_RETURN,
+    SHARPE_RATIO,
+    BETA,
+    INFORMATION_RATIO,
+    VOLATILITY,
+    VAR_95,
+    ASSET_CLASS,
+    LOAD_DATE,
+    RECORD_SOURCE
+    
+)
+WITH PriceChanges AS (
+    SELECT
+        T1.TICKER_SYMBOL_ID,
+        T1.CLOSE_DATE,
+        T1.CLOSE_PRICE,
+        t1.daily_net_change,
+        t1.daily_return,
+        t3.composite_index,
+        t3.close_price AS COMPOSITE_CLOSE,
+        T3.DAILY_HIGH AS COMPOSITE_HIGH,
+        T3.DAILY_LOW AS COMPOSITE_LOW,
+        T3.DAILY_VOLUME AS COMPOSIT_DAILY_VOLUME,
+        MONTH(T1.CLOSE_DATE) AS CLOSE_MONTH
+    FROM
+        SAT_MF_PRICING T1
+    JOIN SAT_MF_MASTER T2 ON T1.TICKER_SYMBOL_ID = T2.TICKER_SYMBOL_ID  
+    JOIN COMPOSITE_EXCHANGE T3 on t2.exchange_id = t3.composite_index and T1.CLOSE_DATE = T3.CLOSE_DATE
+   
+),
+ReturnsEnriched AS (
+    SELECT 
+        sip.investor_id,
+        sem.security_id,
+        pc.TICKER_SYMBOL_ID,
+        pc.CLOSE_MONTH,
+        pc.CLOSE_DATE,
+        pc.CLOSE_PRICE,
+        pc.DAILY_RETURN,
+        pc.COMPOSITE_CLOSE
+    FROM PriceChanges pc
+    JOIN sat_MF_master sem ON sem.ticker_symbol_id = pc.TICKER_SYMBOL_ID
+    JOIN LINK_POSITION_FLOW lpf ON sem.security_id = lpf.security_id
+    JOIN SAT_INVESTOR_PROFILE sip ON lpf.investor_id = sip.investor_id
+),
+Aggregated AS (
+    SELECT
+        investor_id,
+        security_id,
+        TICKER_SYMBOL_ID,
+        CLOSE_MONTH,
+        COUNT(*) AS Sec_Cnt,
+        AVG(DAILY_RETURN) AS AVG_RETURN,
+        STDDEV(DAILY_RETURN) AS STD_DEV_RETURN,
+        AVG(DAILY_RETURN) AS AVG_MARKET_RETURN,
+        COVAR_SAMP(DAILY_RETURN, COMPOSITE_CLOSE) AS COVAR_RETURNS,
+        VAR_SAMP(COMPOSITE_CLOSE) AS VAR_MARKET,
+        
+    FROM ReturnsEnriched
+    GROUP BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH
+)
+
+SELECT *,
+       -- Excess Return (assuming 4% annual risk-free = 0.1667 monthly = ~0.0067 daily * 25)
+       AVG_RETURN - 0.1667 AS EXCESS_RETURN,
+
+       -- Sharpe Ratio
+       CASE 
+           WHEN STD_DEV_RETURN != 0 THEN (AVG_RETURN - 0.1667) / STD_DEV_RETURN
+           ELSE NULL
+       END AS SHARPE_RATIO,
+
+       -- Beta
+       CASE 
+           WHEN VAR_MARKET != 0 THEN COVAR_RETURNS / VAR_MARKET
+           ELSE NULL
+       END AS BETA,
+
+       -- Information Ratio (Active Return over Tracking Error)
+       CASE 
+           WHEN STDDEV(AVG_RETURN - AVG_MARKET_RETURN) OVER (PARTITION BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH) != 0 
+           THEN (AVG_RETURN - AVG_MARKET_RETURN) / 
+                STDDEV(AVG_RETURN - AVG_MARKET_RETURN) OVER (PARTITION BY investor_id, security_id, TICKER_SYMBOL_ID, CLOSE_MONTH)
+           ELSE NULL
+       END AS INFORMATION_RATIO,
+
+       -- Volatility
+       STD_DEV_RETURN AS VOLATILITY,
+
+       -- Value at Risk (95% confidence, one-tailed z = 1.65)
+       (AVG_RETURN - 1.65 * STD_DEV_RETURN) AS VAR_95,
+        'Mutual Fund' as ASSET_CLASS,
+        current_timestamp as LOAD_DATE,
+       'CORE_HOLDINGS_VAULT' as RECORD_SOURCE
+
+FROM Aggregated
+ORDER BY investor_id, security_id, ticker_symbol_id;
+
+-------------------------------END KPI 
+---------------------------------
+
+Select * from SECURITIES_PERFORMANCE_RISK
+limit 500
+ where asset_class = 'Equity'
+
+
+-------------------------------------
+---------------KPI MUTUAL FUND RISK AND RETURN 
+
+INSERT INTO PORTFOLIO_AGGREGATE_ASSET_CLASS (
+    INVESTOR_ID, 
+    INVESTOR_NAME, 
+    ASSET_CLASS, 
+    NUM_SECURITIES, 
+    TOTAL_PORTFOLIO_VALUE, 
+    LOAD_DATE,
+    RECORD_SOURCE
+   
+)
+SELECT
+  si.INVESTOR_ID,
+  si.NAME AS INVESTOR_NAME,
+  ss.asset_class,
+  COUNT(DISTINCT lp.SECURITY_ID) AS NUM_SECURITIES,
+  SUM(sp.MARKET_VALUE) AS TOTAL_PORTFOLIO_VALUE,  
+  current_timestamp as LOAD_DATE,
+  'CORE_HOLDINGS_VAULT' as RECORD_SOURCE
+FROM LINK_POSITION_FLOW lp
+JOIN SAT_POSITION_HOLDING sp ON lp.POSITION_ID = sp.POSITION_ID
+JOIN SAT_INVESTOR_PROFILE si ON lp.INVESTOR_ID = si.INVESTOR_ID
+JOIN SAT_SECURITY ss on lp.security_id = ss.security_id
+GROUP BY si.INVESTOR_ID, si.NAME, ss.asset_class, si.load_date
+ORDER BY SI.INVESTOR_ID, TOTAL_PORTFOLIO_VALUE DESC;
+
+

@@ -1,0 +1,1120 @@
+FULL CERTIFICATION RUN
+
+USE ROLE accountadmin;
+USE WAREHOUSE compute_wh; 
+
+USE DATABASE ATACCAMA_DATA_QUALITY;
+
+USE DATABASE ILAB_FSI_BSIDE_DB;
+USE SCHEMA ILAB_FSI_BSIDE_DB.ASSET_MANAGEMENT_SCHEMA;
+
+ 
+CREATE OR REPLACE TABLE BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE STRING NOT NULL,
+    KDE_ID STRING NOT NULL,
+    DQ_RULE STRING NOT NULL,
+    PRIMARY_REFERENCE STRING NOT NULL, 
+    KDE_VALUE STRING,
+    DQ_RULE_RESULT STRING NOT NULL,
+    LOAD_REF_DATE TIMESTAMP_NTZ NOT NULL
+   );
+
+CREATE OR REPLACE TABLE BSIDE_DATA_VAULT_CERTIFICATION_TOTALS(
+    TABLESOURCE STRING NOT NULL,
+    KDE_ID STRING NOT NULL,
+    DQ_RULE STRING NOT NULL,
+    TOTAL_ROWS NUMBER,
+    DQ_RULE_RESULT STRING NOT NULL,
+    LOAD_REF_DATE TIMESTAMP_NTZ NOT NULL
+   );
+
+SELECT * FROM BSIDE_DATA_VAULT_CERTIFICATION_ROWS;
+SELECT * FROM BSIDE_DATA_VAULT_CERTIFICATION_TOTALS;
+
+---- VERIFY ALL CURRENCY CODES
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_EQUITY_MASTER' as TableSource, 'currency_id', 'Currency_Code' as DQ_RULE, t.security_id, t.currency_id,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.currency_id,'Currency_Code') as result, t.load_date 
+FROM SAT_EQUITY_MASTER t where result != 'PASSED';
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_EQUITY_MASTER' as TableSource, 'currency_id','Currency_Code' as DQ_RULE, COUNT(t.currency_id) as CURRENCY_ID,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.currency_id,'Currency_Code') as result , t.load_date 
+FROM SAT_EQUITY_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result,t.load_date );
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_MASTER' as TableSource, 'Currency_id','Currency_Code' as DQ_RULE, t.security_id, t.currency_id,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.currency_id,'Currency_Code') as result , t.load_date 
+FROM SAT_ETF_MASTER t where result != 'PASSED';
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_MASTER' as TableSource, 'Currency_id','Currency_Code' as DQ_RULE, COUNT(t.currency_id) as currency_id,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.currency_id,'Currency_Code') as result , t.load_date 
+FROM SAT_ETF_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result,t.load_date );
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_MF_MASTER' as TableSource, 'currency_id', 'Currency_Code' as DQ_RULE, t.security_id, t.currency_id,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.currency_id,'Currency_Code') as result , t.load_date 
+FROM SAT_MF_MASTER t where result != 'PASSED';
+
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_MF_MASTER' as TableSource, 'currency_id', 'Currency_Code' as DQ_RULE, COUNT(t.currency_id) as currency_id,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.currency_id,'Currency_Code') as result, t.load_date  
+FROM SAT_MF_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+--- VERIFY ALL DATE FORMATS
+/*
+SAT_DERIVATIVES_MASTER	EXPIRATION_DATE
+SAT_EQUITIES_PRICING	CLOSE_DATE
+SAT_ETF_PRICING	CLOSE_DATE
+SAT_FI_MASTER	MATURITY_DATE
+SAT_MF_PRICING	CLOSE_DATE
+
+*/
+
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'Expiration_Date','Date_Format' as DQ_RULE, t.SECURITY_ID, t.EXPIRATION_DATE ,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.EXPIRATION_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'EXPIRATION_DATE','Date_Format' as DQ_RULE, COUNT(t.EXPIRATION_DATE) as EXPIRATION_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.EXPIRATION_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_EQUITIES_PRICING' as TableSource, 'CLOSE_DATE','Date_Format' as DQ_RULE, t.TICKER_SYMBOL_ID, t.CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_EQUITIES_PRICING t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'EXPIRATION_DATE','Date_Format' as DQ_RULE, COUNT(t.EXPIRATION_DATE) as EXPIRATION_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.EXPIRATION_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_PRICING' as TableSource, 'TICKER_SYMBOL','Date_Format' as DQ_RULE, t.TICKER_SYMBOL_ID, t.CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_ETF_PRICING t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_PRICING' as TableSource, 'CLOSE_DATE', 'Date_Format' as DQ_RULE, COUNT(t.CLOSE_DATE) as CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_ETF_PRICING t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+--- FAILED ---
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'MATURITY_DATE', 'Date_Format' as DQ_RULE, t.SECURITY_ID, t.MATURITY_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.MATURITY_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_FI_MASTER t where result != 'PASSED';
+
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'MATURITY_DATE','Date_Format' as DQ_RULE, COUNT(t.MATURITY_DATE) as MATURITY_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.MATURITY_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_FI_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_MF_PRICING' as TableSource, 'CLOSE_DATE','Date_Format' as DQ_RULE, t.TICKER_SYMBOL_ID, t.CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_MF_PRICING t where result != 'PASSED';
+
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_MF_PRICING' as TableSource, 'CLOSE_DATE','Date_Format' as DQ_RULE, COUNT(t.CLOSE_DATE) as CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_MF_PRICING t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+----------- VERIFY THAT DATES ARE IN FUTURE
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'EXPIRATION_DATE','Future_Date' as DQ_RULE, t.SECURITY_ID, t.EXPIRATION_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.EXPIRATION_DATE,'Future_Date') as result, t.load_date  
+FROM SAT_DERIVATIVES_MASTER t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'EXPIRATION_DATE','Future_Date' as DQ_RULE, COUNT(t.EXPIRATION_DATE) as EXPIRATION_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.EXPIRATION_DATE,'Future_Date') as result, t.load_date  
+FROM SAT_DERIVATIVES_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+--- VERIFYING THAT ALL CLOSING DATES ARE IN THE PAST; REVERSED THE LOGIC
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_EQUITIES_PRICING' as TableSource, 'CLOSE_DATE','Past_Date' as DQ_RULE, t.TICKER_SYMBOL_ID, t.CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Past_Date') as result , t.load_date 
+FROM SAT_EQUITIES_PRICING t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_EQUITIES_PRICING' as TableSource, 'CLOSE_DATE','Past_Date' as DQ_RULE, COUNT(t.CLOSE_DATE) as CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Past_Date') as result , t.load_date 
+FROM SAT_EQUITIES_PRICING t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date )
+LIMIT 5000;
+
+--- VERIFYING THAT ALL CLOSING DATES ARE IN THE PAST; REVERSED THE LOGIC
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_PRICING' as TableSource, 'CLOSE_DATE','Past_Date' as DQ_RULE, t.TICKER_SYMBOL_ID, t.CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Past_Date') as result , t.load_date 
+FROM SAT_ETF_PRICING t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_PRICING' as TableSource, 'CLOSE_DATE','Past_Date' as DQ_RULE, COUNT(t.CLOSE_DATE) as CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Past_Date') as result , t.load_date 
+FROM SAT_ETF_PRICING t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'MATURITY_DATE','Future_Date' as DQ_RULE, t.SECURITY_ID, t.MATURITY_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.MATURITY_DATE,'Future_Date') as result , t.load_date 
+FROM SAT_FI_MASTER t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'MATURITY_DATE', 'Future_Date' as DQ_RULE, COUNT(t.MATURITY_DATE) as MATURITY_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.MATURITY_DATE,'Future_Date') as result , t.load_date 
+FROM SAT_FI_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+--- VERIFYING THAT ALL CLOSING DATES ARE IN THE PAST; REVERSED THE LOGIC
+--- FAILED ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_MF_PRICING' as TableSource, 'CLOSE_DATE','Past_Date' as DQ_RULE, t.TICKER_SYMBOL_ID, t.CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Past_Date') as result , t.load_date 
+FROM SAT_MF_PRICING t where result != 'PASSED';
+--- COUNT ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_MF_PRICING' as TableSource, 'CLOSE_DATE','Future_Date' as DQ_RULE, COUNT(t.CLOSE_DATE) as CLOSE_DATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CLOSE_DATE,'Date_Format') as result , t.load_date 
+FROM SAT_MF_PRICING t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+
+-----------CHECK ALL INTEREST RATES -----------
+/*
+SAT_DERIVATIVES_MASTER	OPEN_INTEREST
+SAT_FI_MASTER	COUPON_RATE
+
+*/
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'COUPON_RATE','Interest_Rate' as DQ_RULE, t.SECURITY_ID, t.COUPON_RATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.COUPON_RATE,'Interest_Rate') as result , t.load_date 
+FROM SAT_FI_MASTER t where result != 'PASSED';
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'COUPON_RATE','Interest_Rate' as DQ_RULE, COUNT(t.COUPON_RATE) as COUPON_RATE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.COUPON_RATE,'Interest_Rate') as result, t.load_date  
+FROM SAT_FI_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'OPEN_INTEREST','Interest_Rate' as DQ_RULE, t.SECURITY_ID, t.OPEN_INTEREST,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.OPEN_INTEREST,'Interest_Rate') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t where result != 'PASSED';
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'OPEN_INTEREST','Interest_Rate' as DQ_RULE, COUNT(t.OPEN_INTEREST) as OPEN_INTEREST,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.OPEN_INTEREST,'Interest_Rate') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+
+---- TEST BOND RATING ---
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'CREDIT_RATING','Internal_Rating_Codes' as DQ_RULE, t.SECURITY_ID, t.CREDIT_RATING,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CREDIT_RATING,'Internal_Rating_Codes') as result , t.load_date 
+FROM SAT_FI_MASTER t where result != 'PASSED';
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' as TableSource, 'CREDIT_RATING', 'Interest_Rate' as DQ_RULE, COUNT(t.CREDIT_RATING) as CREDIT_RATING,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.CREDIT_RATING,'Interest_Rate') as result , t.load_date 
+FROM SAT_FI_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'NOTIONAL_VALUE','Transaction_Amount' as DQ_RULE, t.SECURITY_ID, t.NOTIONAL_VALUE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.NOTIONAL_VALUE,'Transaction_Amount') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t where result != 'PASSED';
+
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'Transaction_Amount' as DQ_RULE, COUNT(t.NOTIONAL_VALUE) as NOTIONAL_VALUE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.NOTIONAL_VALUE,'Transaction_Amount') as result, t.load_date  
+FROM SAT_DERIVATIVES_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'STRIKE_PRICE','Transaction_Amount' as DQ_RULE, t.SECURITY_ID, t.STRIKE_PRICE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.STRIKE_PRICE,'Transaction_Amount') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t where result != 'PASSED';
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'STRIKE_PRICE','Transaction_Amount' as DQ_RULE, COUNT(t.STRIKE_PRICE) as STRIKE_PRICE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.STRIKE_PRICE,'Transaction_Amount') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'ASSET_CURRENT_PRICE','Transaction_Amount' as DQ_RULE, t.SECURITY_ID, t.ASSET_CURRENT_PRICE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.ASSET_CURRENT_PRICE,'Transaction_Amount') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t where result != 'PASSED';
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVES_MASTER' as TableSource, 'ASSET_CURRENT_PRICE','Transaction_Amount' as DQ_RULE, COUNT(t.ASSET_CURRENT_PRICE) as ASSET_CURRENT_PRICE,
+    ATACCAMA_DATA_QUALITY.dq.validate(t.ASSET_CURRENT_PRICE,'Transaction_Amount') as result , t.load_date 
+FROM SAT_DERIVATIVES_MASTER t 
+GROUP BY (TableSource,DQ_RULE,result, t.load_date );
+
+------------------ TEST VALIDITY OF VAULT
+
+--- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' AS TableSource, 
+    'SECURITY_ID' AS ColumnName, 
+    'HUB/SAT INTEGRITY' AS DQ_RULE, 
+    t1.SECURITY_ID AS HubSecurity_ID, 
+    t2.SECURITY_ID AS SatSecurity_ID,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    t1.load_date
+FROM sat_security t1
+FULL OUTER JOIN SAT_FI_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'Fixed Income' and t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_FI_MASTER' AS TableSource, 
+    'SECURITY_ID',
+    'HUB/SAT INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date,
+   
+FROM sat_security t1
+FULL OUTER JOIN SAT_FI_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'Fixed Income' 
+GROUP BY 
+    'SAT_FI_MASTER', 
+    'HUB/SAT INTEGRITY',
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+
+    --- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_MASTER' AS TableSource, 
+    'SECURITY_ID' AS ColumnName, 
+    'HUB/SAT INTEGRITY' AS DQ_RULE, 
+    t1.SECURITY_ID AS HubSecurity_ID, 
+    t2.SECURITY_ID AS SatSecurity_ID,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date
+FROM sat_security t1
+FULL OUTER JOIN SAT_ETF_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'ETF' and t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_MASTER' AS TableSource, 
+    'SECURITY_ID',
+    'HUB/SAT INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date,
+   
+FROM sat_security t1
+FULL OUTER JOIN SAT_ETF_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'ETF' 
+GROUP BY 
+    'SAT_ETF_MASTER', 
+    'HUB/SAT INTEGRITY',
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+
+
+     --- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_ETF_MASTER' AS TableSource, 
+    'SECURITY_ID' AS ColumnName, 
+    'HUB/SAT INTEGRITY' AS DQ_RULE, 
+    t1.SECURITY_ID AS HubSecurity_ID, 
+    t2.SECURITY_ID AS SatSecurity_ID,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date
+FROM sat_security t1
+FULL OUTER JOIN SAT_DERIVATIVES_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'Derivative' and t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_DERIVATIVE_MASTER' AS TableSource, 
+    'SECURITY_ID',
+    'HUB/SAT INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date,
+   
+FROM sat_security t1
+FULL OUTER JOIN SAT_DERIVATIVES_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'Derivative' 
+GROUP BY 
+    'SAT_DERIVATIVE_MASTER', 
+    'HUB/SAT INTEGRITY',
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+    --- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_EQUITY_MASTER' AS TableSource, 
+    'SECURITY_ID' AS ColumnName, 
+    'HUB/SAT INTEGRITY' AS DQ_RULE, 
+    t1.SECURITY_ID AS HubSecurity_ID, 
+    t2.SECURITY_ID AS SatSecurity_ID,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date)
+FROM sat_security t1
+FULL OUTER JOIN SAT_EQUITY_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'Equity' and t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'SAT_EQUITY_MASTER' AS TableSource, 
+    'SECURITY_ID',
+    'HUB/SAT INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date,
+   
+FROM sat_security t1
+FULL OUTER JOIN SAT_EQUITY_MASTER t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.asset_class = 'Equity' 
+GROUP BY 
+    'SAT_EQUITY_MASTER', 
+    'HUB/SAT INTEGRITY',
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+    --- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'HUB_SECURITY' AS TableSource, 
+    'SECURITY_ID' AS ColumnName, 
+    'HUB/SAT INTEGRITY' AS DQ_RULE, 
+    t1.SECURITY_ID AS HubSecurity_ID, 
+    t2.SECURITY_ID AS SatSecurity_ID,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date)
+FROM sat_security t1
+FULL OUTER JOIN HUB_SECURITY t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'HUB_SECURITY' AS TableSource, 
+    'SECURITY_ID',
+    'HUB/SAT INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date
+   
+FROM sat_security t1
+FULL OUTER JOIN HUB_SECURITY t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+
+GROUP BY 
+    'HUB_SECURITY', 
+    'HUB/SAT INTEGRITY',
+    CASE 
+        WHEN t1.SECURITY_ID IS NULL OR t2.SECURITY_ID IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+
+
+    --- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'HUB_POSITION' AS TableSource, 
+    'POSITION_ID' AS ColumnName, 
+    'HUB/SAT INTEGRITY' AS DQ_RULE, 
+    t1.position_id AS HubPosition_ID, 
+    t2.position_id AS SatPosition_ID,
+    CASE 
+        WHEN t1.position_id IS NULL OR t2.position_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date)
+FROM HUB_POSITION t1
+FULL OUTER JOIN SAT_POSITION_HOLDING t2 
+    ON t1.position_id = t2.position_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'HUB_POSITION' AS TableSource, 
+    'POSITION_ID',
+    'HUB/SAT INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.position_id IS NULL OR t2.position_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date
+   
+FROM HUB_POSITION t1
+FULL OUTER JOIN SAT_POSITION_HOLDING t2 
+    ON t1.position_id = t2.position_id 
+    AND t1.load_date = t2.load_date
+
+GROUP BY 
+    'HUB_POSITION', 
+    'HUB/SAT INTEGRITY',
+    CASE 
+        WHEN t1.position_id IS NULL OR t2.position_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+
+        --- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'LINK_POSITION_FLOW' AS TableSource, 
+    'POSITION_ID' AS ColumnName, 
+    'HUB/LINK FLOW INTEGRITY' AS DQ_RULE, 
+    t1.position_id AS HubPosition_ID, 
+    t2.position_id AS FlowPosition_ID,
+    CASE 
+        WHEN t1.position_id IS NULL OR t2.position_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date)
+FROM HUB_POSITION t1
+FULL OUTER JOIN LINK_POSITION_FLOW t2 
+    ON t1.position_id = t2.position_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'LINK_POSITION_FLOW' AS TableSource, 
+    'POSITION_ID',
+    'HUB/LINK FLOW INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.position_id IS NULL OR t2.position_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date
+   
+FROM HUB_POSITION t1
+FULL OUTER JOIN LINK_POSITION_FLOW t2 
+    ON t1.position_id = t2.position_id 
+    AND t1.load_date = t2.load_date
+
+GROUP BY 
+    'HUB_POSITION', 
+    'HUB/LINK FLOW INTEGRITY',
+    CASE 
+        WHEN t1.position_id IS NULL OR t2.position_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+
+
+           --- BROKEN LINKS 
+
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_ROWS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    PRIMARY_REFERENCE, 
+    KDE_VALUE, 
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'LINK_SECURITY_FLOW' AS TableSource, 
+    'SECURITY_ID' AS ColumnName, 
+    'HUB/LINK FLOW INTEGRITY' AS DQ_RULE, 
+    t1.security_id AS HubSecurity_ID, 
+    t2.security_id AS LinkSecurity_ID,
+    CASE 
+        WHEN t1.security_id IS NULL OR t2.security_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date
+FROM SAT_SECURITY t1
+FULL OUTER JOIN LINK_POSITION_FLOW t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+WHERE t1.load_date = t1.load_date and result != 'PASSED' ;
+
+
+
+--- counts
+INSERT INTO BSIDE_DATA_VAULT_CERTIFICATION_TOTALS (
+    TABLESOURCE, 
+    KDE_ID, 
+    DQ_RULE, 
+    TOTAL_ROWS,
+    DQ_RULE_RESULT, 
+    LOAD_REF_DATE
+)
+SELECT 
+    'LINK_POSITION_FLOW' AS TableSource, 
+    'SECURITY_ID',
+    'HUB/LINK FLOW INTEGRITY' AS DQ_RULE,
+     COUNT(*) AS count,
+    CASE 
+        WHEN t1.security_id IS NULL OR t2.security_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END AS result,
+    COALESCE(t1.load_date, t2.load_date) AS load_date
+   
+FROM SAT_SECURITY t1
+FULL OUTER JOIN LINK_POSITION_FLOW t2 
+    ON t1.security_id = t2.security_id 
+    AND t1.load_date = t2.load_date
+
+GROUP BY 
+    'LINK_POSITION_FLOW', 
+    'HUB/LINK FLOW INTEGRITY',
+    CASE 
+        WHEN t1.security_id IS NULL OR t2.security_id IS NULL THEN 'FAILED'
+        ELSE 'PASSED'
+    END,
+    COALESCE(t1.load_date, t2.load_date);
+
+    
+SELECT * FROM BSIDE_DATA_VAULT_CERTIFICATION_ROWS;
+SELECT * FROM BSIDE_DATA_VAULT_CERTIFICATION_TOTALS;
+
